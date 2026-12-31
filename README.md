@@ -14,6 +14,7 @@ An Operating Systems Lab project (Group **OS-A-08**) developed in Python for Ubu
 - Reads kernel statistics backed by Linux `/proc` virtual filesystem
 - Process viewer with search (Name/PID) and column sorting
 - Interactive process control using POSIX signals (`SIGSTOP`, `SIGCONT`, `SIGTERM`, `SIGKILL`) and priority adjustment (`nice` values)
+- Signal-driven Process-State Visualiser (`R`, `S`, `T`, `Z` live counters) & live State Transition Log
 
 ## How to Run
 ```bash
