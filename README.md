@@ -20,6 +20,11 @@ An Operating Systems Lab project (Group **OS-A-08**) developed in Python for Ubu
 ```bash
 sudo apt update && sudo apt install python3-tk python3-psutil python3-matplotlib -y
 python3 main.py
+```
 
-
-
+## Dashboard Tests
+```bash
+python3 test_main.py
+```
+Covers the search filter, state counters, blocked PIDs, and real state changes of a child
+process (`SIGSTOP` -> stopped, `SIGCONT` -> sleeping, `SIGKILL` -> zombie).
