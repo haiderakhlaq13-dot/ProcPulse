@@ -12,6 +12,29 @@ from cpu_monitor import get_cpu_info, get_system_info
 from memory_monitor import get_memory_info
 from process_manager import list_processes, send_signal_to_process, set_process_priority
 
+def filter_processes(procs, query):
+    """Keep only processes whose name or PID contains the search text."""
+    query = query.strip().lower()
+    if not query:
+        return procs
+    return [p for p in procs if query in p["name"].lower() or query in str(p["pid"])]
+
+
+def count_states(procs):
+    """Count processes per state group for the Process-State Visualiser."""
+    counts = {"R": 0, "S": 0, "T": 0, "Z": 0}
+    for p in procs:
+        if p["status"] == "running":
+            counts["R"] += 1
+        elif p["status"] in ("sleeping", "idle", "disk-sleep"):
+            counts["S"] += 1
+        elif p["status"] in ("stopped", "tracing-stop"):
+            counts["T"] += 1
+        elif p["status"] == "zombie":
+            counts["Z"] += 1
+    return counts
+
+
 class ProcPulseApp:
     def __init__(self, root):
         self.root = root
@@ -223,17 +246,16 @@ class ProcPulseApp:
         for row in self.tree.get_children():
             self.tree.delete(row)
 
+        # Take ONE snapshot per refresh. psutil measures CPU % since the previous
+        # call, so a second call a few ms later gives meaningless values.
         all_procs = list_processes("", self.sort_col, self.sort_desc)
-        r_cnt = sum(1 for p in all_procs if p["status"] == "running")
-        s_cnt = sum(1 for p in all_procs if p["status"] in ("sleeping", "idle", "disk-sleep"))
-        t_cnt = sum(1 for p in all_procs if p["status"] in ("stopped", "tracing-stop"))
-        z_cnt = sum(1 for p in all_procs if p["status"] == "zombie")
-        self.lbl_running.config(text=f"R (Running): {r_cnt}")
-        self.lbl_sleeping.config(text=f"S (Sleeping/Idle): {s_cnt}")
-        self.lbl_stopped.config(text=f"T (Stopped): {t_cnt}")
-        self.lbl_zombie.config(text=f"Z (Zombie): {z_cnt}")
+        counts = count_states(all_procs)
+        self.lbl_running.config(text=f"R (Running): {counts['R']}")
+        self.lbl_sleeping.config(text=f"S (Sleeping/Idle): {counts['S']}")
+        self.lbl_stopped.config(text=f"T (Stopped): {counts['T']}")
+        self.lbl_zombie.config(text=f"Z (Zombie): {counts['Z']}")
 
-        procs = list_processes(self.search_var.get(), self.sort_col, self.sort_desc)
+        procs = filter_processes(all_procs, self.search_var.get())
         for p in procs[:150]:
             tag = ""
             if p["status"] in ("stopped", "tracing-stop"):
