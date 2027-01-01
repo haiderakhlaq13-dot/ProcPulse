@@ -1,3 +1,4 @@
+import os
 import tkinter as tk
 from tkinter import ttk, messagebox, simpledialog
 from collections import deque
@@ -44,6 +45,15 @@ def read_state(pid):
         return "exited"
     except psutil.AccessDenied:
         return "unknown"
+
+
+def blocked_reason(pid):
+    """Return why a PID must not be signalled, or None if it is allowed."""
+    if pid == os.getpid():
+        return "This is ProcPulse itself. Pausing it would freeze the dashboard."
+    if pid == 1:
+        return "PID 1 is init/systemd, the parent of all processes."
+    return None
 
 
 class ProcPulseApp:
@@ -195,6 +205,14 @@ class ProcPulseApp:
         if info is None:
             return
         pid, name, _ = info
+        reason = blocked_reason(pid)
+        if reason:
+            self.log_event(f"BLOCKED on PID {pid} ({name}): {reason}")
+            messagebox.showwarning("Action blocked", reason)
+            return
+        if action == "kill" and not messagebox.askyesno(
+                "Confirm SIGKILL", f"Kill PID {pid} ({name})? It cannot catch SIGKILL or save its work."):
+            return
         old_state = read_state(pid)  # the table can be up to 1.5 s old
         ok, msg = send_signal_to_process(pid, action)
         if ok:
