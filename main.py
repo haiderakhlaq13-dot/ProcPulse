@@ -3,6 +3,7 @@ from tkinter import ttk, messagebox, simpledialog
 from collections import deque
 from datetime import datetime
 
+import psutil
 import matplotlib
 matplotlib.use("TkAgg")
 from matplotlib.figure import Figure
@@ -33,6 +34,16 @@ def count_states(procs):
         elif p["status"] == "zombie":
             counts["Z"] += 1
     return counts
+
+
+def read_state(pid):
+    """Ask the kernel (via psutil, /proc/<pid>/stat) for the current state."""
+    try:
+        return psutil.Process(pid).status()
+    except psutil.NoSuchProcess:
+        return "exited"
+    except psutil.AccessDenied:
+        return "unknown"
 
 
 class ProcPulseApp:
@@ -183,15 +194,19 @@ class ProcPulseApp:
         info = self.get_selected_pid()
         if info is None:
             return
-        pid, name, old_state = info
+        pid, name, _ = info
+        old_state = read_state(pid)  # the table can be up to 1.5 s old
         ok, msg = send_signal_to_process(pid, action)
         if ok:
-            state_map = {"pause": "stopped", "resume": "sleeping/running",
-                         "terminate": "terminated", "kill": "killed"}
-            self.log_event(f"PID {pid} ({name}): {old_state} --[{action.upper()}]--> {state_map.get(action, action)} | {msg}")
+            # Signals are asynchronous: wait briefly, then log the real state.
+            self.root.after(300, lambda: self.log_transition(pid, name, old_state, action, msg))
         else:
             self.log_event(f"ERROR on PID {pid}: {msg}")
             messagebox.showerror("Error", msg)
+
+    def log_transition(self, pid, name, old_state, action, msg):
+        new_state = read_state(pid)
+        self.log_event(f"PID {pid} ({name}): {old_state} --[{action.upper()}]--> {new_state} | {msg}")
 
     def change_priority(self):
         info = self.get_selected_pid()
